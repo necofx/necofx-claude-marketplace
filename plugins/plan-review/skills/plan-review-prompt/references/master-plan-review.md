@@ -4,6 +4,9 @@ This file holds the two blocks the skill embeds into a generated Codex prompt wh
 
 **How to use:** copy the two fenced blocks below into the assembled prompt's "How to perform the review" and "Output format" sections. Tailor the `<...>` placeholders and, where you noticed plan-specific high-risk areas during onboarding discovery (a tricky algorithm, a security-sensitive change, a load-bearing assumption), add a short "Scrutinise especially: …" bullet so the reviewer spends effort where it matters. Keep everything else verbatim — the checklist is deliberately general.
 
+
+**Always also embed `reading-discipline.md`:** its Block A (how to read) goes after the onboarding, and its Block B (reading log + `REVIEW COMPLETE`) is appended as the last item of the output format below.
+
 **Tailoring notes:**
 - Substitute the real **stack** and **build/test commands** (from the plan's Tech Stack section) into the technical-correctness and completeness items.
 - The reviewer should judge the *plan*, not re-decide product strategy. The instructions already say this — keep it.

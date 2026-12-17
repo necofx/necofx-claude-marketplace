@@ -51,6 +51,10 @@ Neither skill needs it to generate a prompt. Without Codex installed, everything
 
 Optionally, export `CODEX_MODEL` with the name of the model you want the reviewer to run on. Unset, the run uses Codex's own default — no special provider or routing.
 
+### Reviews are sized to finish
+
+Codex cuts down any command output that is too long: it keeps the start and the end and drops the middle. A reviewer that reads several phase files, or a whole diff, in one command can lose part of the plan without noticing. It can also run out of room before it writes a verdict. Every generated prompt therefore tells the reviewer to read one file per command, in ranges of up to 200 lines, and to end its report with a reading log and a `REVIEW COMPLETE` line. A decomposition of more than 6 phases (or about 1,500 lines) is split into batches of 4–5 phases, one prompt each. After a run the skill checks for the closing line, and it reports a review without it as incomplete instead of passing it off as a verdict. If cuts persist, raise `tool_output_token_limit` in `~/.codex/config.toml`.
+
 ### If the repo is indexed by CodeGraph, the prompt says so
 
 When a `.codegraph/` directory exists at the repo root, CodeGraph is used on **both sides of the handoff**.
