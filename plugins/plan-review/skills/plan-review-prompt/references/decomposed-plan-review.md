@@ -6,6 +6,9 @@ A decomposition has different failure modes than a master plan: it can drop a re
 
 **How to use:** copy the two fenced blocks below into the assembled prompt. Tailor the `<...>` placeholders. The decomposition's own structure (rounds, the file-conflict matrix, the dependency graph) gives you the high-judgment questions — lift the riskiest ones (a phase that bundles several units of work, a "parallel" round, a cross-phase dependency) into the explicit-questions list so the reviewer must rule on them.
 
+
+**Always also embed `reading-discipline.md`:** its Block A (how to read) goes after the onboarding, and its Block B (reading log + `REVIEW COMPLETE`) is appended as the last item of the output format below.
+
 **Tailoring notes:**
 - Point the reviewer at the **master plan as the source of truth** the phases must cover — coverage/traceability is the single most important check.
 - If a phase bundles multiple findings/units, or a round is marked parallel, name it in the high-judgment questions.

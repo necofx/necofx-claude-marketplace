@@ -33,6 +33,8 @@ A prompt with exactly three parts, in this order (this structure is fixed — it
 2. **Review instructions.** A mode-specific checklist of what to verify and how (different failure modes for a master plan vs. a decomposition).
 3. **Output format.** The exact shape the reviewer's findings should take (verdict, findings table, answers to high-judgment questions, etc.).
 
+Two fixed blocks from `references/reading-discipline.md` go into every prompt as well. One tells the reviewer how to read without losing output to truncation. The other adds a reading log and a `REVIEW COMPLETE` closing line, so a report that was cut off can be detected. A large decomposition is split into several prompts (see "Batching" in Step 4), so that each review is small enough to finish.
+
 The prompt is always self-contained: it names the repo root, what is being reviewed, the reading list, the instructions, the format, and the reviewer constraints (read-only, cite `file:line`, separate verified facts from opinions).
 
 ## Workflow
@@ -54,7 +56,7 @@ List the folder (top level; and `phases/` if present). Identify, by these conven
 
 Also resolve the **repo root**: walk up from the folder to the nearest ancestor directory containing a `.git` entry. The generated prompt states the repo root as an absolute path and then uses **repo-relative paths** everywhere else (cleaner, and matches how a reviewer runs from the repo root). If there is no `.git` ancestor, use the folder's top-most sensible parent and say so.
 
-Report what you found (which plan file, whether phases exist, how many) before continuing, so the user can correct a misdetection.
+Report what you found (which plan file, whether phases exist, how many, and their total line count from `wc -l`) before continuing, so the user can correct a misdetection. The phase count and line total decide whether Step 4 splits the review into batches.
 
 ### Step 3 — Build the onboarding (the core; do this carefully)
 
@@ -84,6 +86,18 @@ Compose the final prompt in this order. Read the matching reference file(s) and 
 - **`references/decomposed-plan-review.md`** — for "phases".
 - For **"all"** — embed BOTH instruction sets under one prompt: a shared header + the merged onboarding, then a "Part 1 — Master plan review" section (its instructions) and a "Part 2 — Decomposition review" section (its instructions), then a single combined output format that asks for both verdicts. The references tell you how to merge.
 
+Then read `references/reading-discipline.md` and embed its two blocks verbatim: Block A ("How to read") goes right after the onboarding, and Block B (reading log + `REVIEW COMPLETE`) becomes the last item of the output format. They are not optional, and they are not tailored.
+
+**Batching (phases and all).** One reviewer cannot read a large decomposition in full and still have room to write the report. Split the review when the decomposition has **more than 6 phase files, or more than about 1,500 lines of phase files in total**:
+
+- Cut the phases into **batches of 4–5 consecutive phases**. Keep a round inside one batch when you can, because the file-conflict check matters most between phases of the same round.
+- Each batch gets its **own complete, self-contained prompt**, with the same header, Block A, checklist and output format. Its group A lists only its own phases to read in full, plus `tasks.md`, `execute-plan.md` and the master plan. Groups B–D are cut down to what those phases cite.
+- Its "What you're reviewing" paragraph names the batch (`batch 2 of 5: PHASE-05..PHASE-09`). It also states how far the cross-phase checks reach. Coverage covers only the master-plan items that `tasks.md` assigns to this batch. Dependencies and file conflicts are checked against **every** phase in the same round or in an earlier round, including phases outside the batch. For those phases the reviewer reads only the Files, Dependencies and Interfaces sections, located with `grep -n`, not the whole file.
+- For **all** with batching, the master plan gets its own prompt (Part 1 only), and the phase batches follow it.
+- Name the files `codex-review-prompt-phases-<k>of<n>.md` (and `-master.md` for the master-plan prompt of an "all" review).
+
+Below the thresholds, one prompt is fine. Never put a large decomposition in one prompt just because the user asked for "a prompt". Tell them it was split, and why.
+
 Prompt skeleton:
 
 ```
@@ -108,16 +122,20 @@ Run from the repo root: <abs repo root>. <one line on the stack / platform>.
 ## D. Optional calibration (read if accessible)
 - <path> — <why>
 
+# How to read (mandatory — your tools truncate large outputs)
+<Block A from references/reading-discipline.md, verbatim>
+
 # How to perform the review
 <the mode-specific checklist from the reference>
 
 # Output format
 <the mode-specific output format from the reference>
+<Block B — reading log + the closing `REVIEW COMPLETE` line, as the last item>
 ```
 
 ### Step 5 — Deliver
 
-Print the finished prompt inline in a single fenced ```` ```markdown ```` block so the user can copy it in one go. Then offer to save it to a file for piping into Codex — default suggestion `<folder>/codex-review-prompt-<mode>.md` (or `C:\tmp\` / `/tmp` if the folder should stay clean). Only write the file if the user agrees.
+Print the finished prompt inline in a single fenced ```` ```markdown ```` block so the user can copy it in one go. Then offer to save it to a file for piping into Codex — default suggestion `<folder>/codex-review-prompt-<mode>.md` (or `C:\tmp\` / `/tmp` if the folder should stay clean). Only write the file if the user agrees. A batched review has several prompts: don't print them all inline. List the batches (file name and the phases in each), and offer to save all of them.
 
 Do not review the plan yourself — the skill's deliverable is the prompt, and the whole value comes from a reviewer with no memory of authoring the plan. (If the user instead wants *you* to review it, that's a different request; point them at their `code-review` tooling.)
 
@@ -147,7 +165,16 @@ print("ready", flush=True); time.sleep(86400)' .codegraph/codegraph.db)
 - **CodeGraph under read-only.** The index is SQLite in WAL mode, and opening it means creating `codegraph.db-shm` / `-wal` next to it — which the read-only sandbox forbids, so every `codegraph` call inside Codex fails with `unable to open database file`. It only works when something outside the sandbox already holds the database open: a live CodeGraph daemon usually does in the main checkout, but a worktree's fresh index (the one `create-master-plan` builds) has none, and a daemon idles out after five minutes anyway. Inside the `if`, `codegraph sync` runs first, outside the sandbox: it brings the index up to date with the tree the reviewer is about to read (a worktree index has no file watcher, and a stale index can serve a symbol's code sliced at outdated line numbers), and it lets CodeGraph ≥ 1.6 fold back an oversized write-ahead log on open — a write that would fail inside the sandbox. The rest of the `if` block is the holder: a Python process opens the index, signals `ready` once the sidecar files exist, and is killed when the subshell exits, so it lives exactly as long as the review. The sandbox stays `read-only`. Without `.codegraph/` the block is skipped; without `python3` the `read` returns at once and the reviewer falls back to ordinary search as the Tooling block tells it to.
 - `-o <file>` captures the reviewer's final report verbatim, so the user reads the review itself rather than a retelling of it.
 - Expect minutes, not seconds, on a large plan. Run it in the background if the harness supports that, rather than blocking on a foreground timeout.
+- **Batched review:** run one block per batch, each with its own prompt and its own report (`codex-review-phases-<k>of<n>.md`), **at most 3 at a time**. Wait for a group to finish before you start the next.
 - If `codex` is not installed, or not authenticated (`codex login`), say so and stop. The prompt file is still the deliverable — any capable reviewer with read access to the repo can take it; Codex is only who it was written for.
+
+**Check that each report finished before you call the review done.** A report finished when its last non-blank line is exactly `REVIEW COMPLETE` and it contains a Verdict:
+
+```bash
+[ "$(grep -v '^[[:space:]]*$' <report> | tail -n 1)" = "REVIEW COMPLETE" ] && grep -qi 'verdict' <report> && echo complete || echo INCOMPLETE
+```
+
+A missing report, or one without the marker, was cut off. Codex either ran out of context or output budget, or its reads were truncated. Tell the user plainly that the review is **incomplete and has no valid verdict**, and say what it did leave. Do not present partial findings as the review. Offer to rerun the incomplete part in smaller batches (2–3 phases). If cuts keep happening, the user can also raise `tool_output_token_limit` in `~/.codex/config.toml`. Never edit their Codex config yourself. Also check each Reading log: a file marked `not read` or `partial` weakens any finding that depends on it, so point those out.
 
 When the run finishes, point the user at the report file. **Do not summarize it in place of the file**, and do not act on its findings unprompted: they are claims to verify, not instructions. Invoking a separate reviewer is not the same as reviewing — you still do not review the plan yourself.
 
@@ -155,10 +182,12 @@ When the run finishes, point the user at the report file. **Do not summarize it 
 
 - `references/master-plan-review.md` — the Review-instructions + Output-format blocks for reviewing a **master plan** (fidelity to ground truth, technical correctness, key-decision soundness, completeness, internal consistency). Read it in Step 4 when the mode is "master" or "all".
 - `references/decomposed-plan-review.md` — the Review-instructions + Output-format blocks for reviewing a **decomposition** (coverage/traceability, round & dependency correctness, file-conflict-matrix verification, phase self-containment, file:line accuracy, right-sizing, executability risks). Read it in Step 4 when the mode is "phases" or "all".
+- `references/reading-discipline.md` — the "How to read" block and the reading-log + `REVIEW COMPLETE` block embedded in every prompt, with the reason for them (Codex truncates large command outputs). Read it in Step 4, every mode.
 
 ## Principles
 
 - **The onboarding must be real and verified, never generic.** The entire value proposition is that the reviewer is pointed at the exact surface area the plan touches. A made-up or unverified reading list is worse than none.
 - **Scope the reviewer to the plan, not the world.** A master-plan review judges the plan's correctness and completeness — not the underlying product decisions (which were made elsewhere). A decomposition review judges the breakdown — not the master plan's technical calls. Say so in the prompt; tell the reviewer to flag contradictions with the source of truth but not re-litigate settled decisions.
+- **Size the review so it can finish.** A review that runs out of room before its verdict is worth less than a smaller one that ends. Reading in ranges, batching, and the completion marker exist for that reason. An incomplete report is reported as incomplete.
 - **Demand evidence.** Every generated prompt instructs the reviewer to cite `file:line`, separate verified facts from opinions, and say "I couldn't verify X" rather than assume. This is what makes the resulting review trustworthy.
 - **Stay tech-stack agnostic.** Detect the stack from the plan (its build/test commands, file extensions, rules files) and substitute the real commands into the prompt. Don't hardcode .NET/Helm/React assumptions — the same skill should serve a Delphi plan or a Python plan.

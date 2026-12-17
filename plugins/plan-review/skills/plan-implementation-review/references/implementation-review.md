@@ -4,6 +4,8 @@ This file holds the two blocks the skill embeds into a generated Codex prompt th
 
 **How to use:** copy the two fenced blocks below into the assembled prompt's "How to perform the review" and "Output format" sections. Tailor the `<...>` placeholders — the real stack, the real build/test commands, the diff base ref. Where you spotted a high-risk change during onboarding (a security-sensitive edit, a shared-function change with wide blast radius, a keystone everything else depends on), add a "Scrutinise especially: …" bullet so the reviewer spends effort where it matters. Keep everything else verbatim — the checklist is deliberately general.
 
+**Always also embed `reading-discipline.md`:** its Block A (how to read, including per-file `git diff`) goes after the onboarding, and its Block B (reading log + `REVIEW COMPLETE`) is appended as the last item of the output format below.
+
 **Tailoring notes:**
 - Substitute the project's real **build/test commands** so the reviewer can confirm the change builds and the tests actually exercise it.
 - The two dimensions are deliberately separate: **Dimension 1** asks "does the code match the plan", **Dimension 2** asks "is the code good regardless of the plan". A change can pass one and fail the other — keep the axes distinct in the findings.

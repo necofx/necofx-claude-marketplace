@@ -99,6 +99,10 @@ Read the plan files and the changeset, and assemble a grounded, **verified** rea
 
 Read `references/implementation-review.md` and embed its **Review instructions** and **Output format** blocks, tailoring the `<...>` placeholders to what you discovered: the real stack, the real build/test commands, the base ref, and 0–3 "Scrutinise especially" bullets naming the highest-risk changes (a security-sensitive edit, a shared-code change with wide blast radius, a keystone the rest depends on).
 
+Then read `references/reading-discipline.md` and embed its two blocks verbatim, substituting the real base ref for `<base>`. Block A ("How to read") goes right after the onboarding. Block B (reading log + `REVIEW COMPLETE`) becomes the last item of the output format. Codex truncates large command outputs and keeps only the head and tail. Without Block A, a reviewer that prints the whole diff in one call never sees the hunks in the middle. Without Block B, a report that was cut off looks finished.
+
+**Large changesets.** If the changeset is more than about 3,000 diff lines or 40 files (from Step 3's `--stat`), one reviewer cannot read the plan, every changed file and the callers, and still have room for the report. Tell the user, and offer to split the review by phase, with one self-contained prompt per group of phases. Each prompt keeps the whole conformance check for its own phases and the full Dimension 2 check for the files those phases changed, and names the split in "What you're reviewing". Name the files `codex-implementation-review-prompt-<k>of<n>.md`.
+
 Prompt skeleton:
 
 ```
@@ -125,11 +129,15 @@ before reviewing.
 ## D. The repo's own standards
 ## E. Optional calibration (read if accessible)
 
+# How to read (mandatory — your tools truncate large outputs)
+<Block A from references/reading-discipline.md, verbatim>
+
 # How to perform the review
 <the two-dimensional checklist from the reference>
 
 # Output format
 <the output format from the reference>
+<Block B — reading log + the closing `REVIEW COMPLETE` line, as the last item>
 ```
 
 ### Step 6 — Deliver
@@ -140,11 +148,12 @@ Do not review the changeset yourself — the skill's deliverable is the prompt, 
 
 ### Step 7 — Optionally run the review
 
-Running the prompt is **optional and never automatic**: once it is saved, offer to run it through the Codex CLI, and run it only if the user agrees. If they do, **read `references/running-codex.md` now and use its command block exactly** — it keeps `--sandbox read-only`, takes the model from `CODEX_MODEL` only, and holds a CodeGraph index open from outside the sandbox for the length of the run. When the run finishes, point the user at the report file; do not summarize it in its place or start applying its findings unprompted.
+Running the prompt is **optional and never automatic**: once it is saved, offer to run it through the Codex CLI, and run it only if the user agrees. If they do, **read `references/running-codex.md` now and use its command block exactly** — it keeps `--sandbox read-only`, takes the model from `CODEX_MODEL` only, and holds a CodeGraph index open from outside the sandbox for the length of the run. When the run finishes, check that the report ended with `REVIEW COMPLETE`, using the check in that file, before you call it a review. A report without it is incomplete and has no valid verdict. Then point the user at the report file; do not summarize it in its place or start applying its findings unprompted.
 
 ## References
 
 - `references/running-codex.md` — the Codex run command and its caveats, read in Step 7 only when the user agrees to a run.
+- `references/reading-discipline.md` — the "How to read" block (one file per command, ranges, per-file `git diff`) and the reading-log + `REVIEW COMPLETE` block, embedded in every prompt. Read it in Step 5.
 - `references/implementation-review.md` — the embeddable **Review-instructions** (two-dimensional: plan-conformance + code-quality/technical-correctness) and **Output-format** blocks. Read it in Step 5 and embed the two fenced blocks, lightly tailored to the stack and the highest-risk changes you found.
 
 ## Principles
